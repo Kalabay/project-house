@@ -1,0 +1,1 @@
+{"model": "pairs-v3-a22524e8cf9eb13a", "catalog_listings": 7962, "listings_per_batch": 30, "repetitions": 5, "seconds": [0.63, 0.656, 0.619, 0.676, 0.659], "median_seconds": 0.656, "median_listings_per_second": 45.75}

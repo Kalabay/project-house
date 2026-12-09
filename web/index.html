@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Квартира уже в каталоге?</title>
+<link rel="stylesheet" href="/web/style.css">
+<script src="/web/app.js" defer></script>
+</head>
+<body>
+<header><span class="brand">Адрес<span> / </span>Проверка</span><nav><a href="http://localhost:8087">Airflow</a> · <a href="/docs">API</a></nav></header>
+<main>
+<section class="intro">
+<p class="eyebrow">Очередь модерации</p>
+<h1>Совпадения в каталоге</h1>
+<p>Ночью сервис сравнивает объявления перед публикацией. Здесь результаты последнего расчёта и решения по парам.</p>
+<div id="summary" class="examples" role="status"></div>
+<details class="entry">
+<summary>Добавить объявление</summary>
+<form id="listing-form">
+<label class="wide">Заголовок<input name="title" maxlength="180" required></label>
+<label>Город<select name="city"><option value="Amsterdam">Амстердам</option><option value="Paris">Париж</option></select></label>
+<label>Широта<input name="lat" type="number" step="any" min="-90" max="90" required></label>
+<label>Долгота<input name="lon" type="number" step="any" min="-180" max="180" required></label>
+<label>Спален<input name="bedrooms" type="number" min="0" max="100"></label>
+<label>Цена за ночь<input name="price" type="number" min="0" max="1000000000" step="0.01"></label>
+<button class="submit">Поставить в очередь</button>
+</form>
+<p id="entry-status" role="status"></p>
+</details>
+<div class="examples"><label>Район<select id="district"><option value="">Все районы</option></select></label>
+<label>Статус<select id="filter"><option value="flagged">На проверку</option><option value="clear">Совпадений нет</option><option value="all">Все результаты</option></select></label>
+<button id="refresh" class="plain">Обновить</button></div>
+</section>
+<section class="review">
+<div class="section-title"><h2>Сравнение</h2><span id="status" role="status">Выберите пару</span></div>
+<div id="comparison" class="comparison"></div>
+<div id="decisions" class="alternatives"></div>
+</section>
+<section class="history"><div class="section-title"><h2>Ночная очередь</h2></div><div id="history"></div></section>
+</main>
+<footer><a href="https://insideairbnb.com/get-the-data/">Источник данных · Inside Airbnb</a></footer>
+</body>
+</html>

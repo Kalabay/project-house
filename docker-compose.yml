@@ -1,0 +1,144 @@
+name: flat-nightly
+x-app: &app
+  build: .
+  restart: on-failure
+  environment:
+    DATABASE_URL: postgresql://flats:local_flats@postgres:5432/flats
+    KAFKA_SERVER: kafka:9092
+    FETCH_NEW_PHOTOS: '1'
+  depends_on:
+    postgres:
+      condition: service_healthy
+    kafka-setup:
+      condition: service_completed_successfully
+  logging:
+    driver: local
+x-airflow: &airflow
+  image: apache/airflow:2.10.5-python3.11
+  environment:
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow_local@airflow-db:5432/airflow
+    AIRFLOW__WEBSERVER__SECRET_KEY: flat-nightly-local
+    AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session
+    FLATS_URL: http://api:8000
+  volumes:
+    - ./dags:/opt/airflow/dags:ro
+    - airflowlogs:/opt/airflow/logs
+services:
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.3.0
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    volumes:
+      - zkdata:/var/lib/zookeeper/data
+      - zklog:/var/lib/zookeeper/log
+  kafka:
+    restart: on-failure
+    image: confluentinc/cp-kafka:7.3.0
+    depends_on:
+      - zookeeper
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "kafka-topics", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+  kafka-setup:
+    image: confluentinc/cp-kafka:7.3.0
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["kafka-topics", "--bootstrap-server", "kafka:9092", "--create", "--if-not-exists", "--topic", "flat-batch-results", "--partitions", "3", "--replication-factor", "1"]
+  postgres:
+    image: postgres:16.11-alpine
+    environment:
+      POSTGRES_DB: flats
+      POSTGRES_USER: flats
+      POSTGRES_PASSWORD: local_flats
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "flats", "-d", "flats", "-h", "localhost"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api:
+    <<: *app
+    image: flat-nightly-api:local
+    ports:
+      - "127.0.0.1:8512:8000"
+    volumes:
+      - modeldata:/models
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health',timeout=2)"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  worker:
+    <<: *app
+    image: flat-nightly-worker:local
+    command: ["python", "worker.py"]
+  airflow-db:
+    image: postgres:16.11-alpine
+    environment:
+      POSTGRES_DB: airflow
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow_local
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "localhost", "-U", "airflow"]
+      interval: 4s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - airflowdb:/var/lib/postgresql/data
+  airflow-init:
+    <<: *airflow
+    depends_on:
+      airflow-db:
+        condition: service_healthy
+    command:
+      - bash
+      - -ec
+      - |
+        airflow db migrate
+        if ! airflow users list -o json | python -c "import json,sys; sys.exit(not any(x['username']=='admin' for x in json.load(sys.stdin)))"; then
+          airflow users create --username admin --password admin --firstname Local --lastname Admin --role Admin --email admin@example.com
+        fi
+  airflow-scheduler:
+    <<: *airflow
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+      api:
+        condition: service_healthy
+    command: scheduler
+    restart: on-failure
+  airflow-web:
+    <<: *airflow
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    command: webserver
+    ports:
+      - "127.0.0.1:8087:8080"
+    restart: on-failure
+volumes:
+  airflowdb:
+  airflowlogs:
+  modeldata:
+  pgdata:
+  kafka-data:
+  zkdata:
+  zklog:

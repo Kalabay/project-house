@@ -1,0 +1,1 @@
+{"images": 4, "transforms": {"crop": {"median": 0.9422}, "brightness": {"median": 0.9981}, "rotation": {"median": 0.8428}, "mirror": {"median": 0.9442}}, "real_examples": [{"id": "1734564", "same_link": false, "cosine": 0.7318}, {"id": "881782486073493791", "same_link": true, "cosine": 1.0}]}

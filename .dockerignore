@@ -1,0 +1,10 @@
+.git
+.venv
+data/raw
+__pycache__
+docs
+data/vision
+data/amsterdam-vectors.npz
+data/paris-vectors.npz
+data/baseline-v2.cbm
+data/baseline-v2.json
